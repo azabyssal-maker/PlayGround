@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles-avatar.css">
   <link rel="stylesheet" href="styles-features.css">
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@7/dist/pixi.min.mjs","pixi-live2d-display/cubism4":"https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.5.0/dist/cubism4.min.mjs"}}
   </script>
 </head>
 <body>
@@ -53,7 +53,7 @@
             </div>
             <div class="tap-hint">点我一下 ✨</div>
           </div>
-          <div class="character-caption"><div class="name-line"><h1>Mori</h1><span class="level-tag">Lv. 03</span></div><p>你的专属 AI 伙伴 <span class="caption-dot">·</span> 今天也想陪着你</p><a class="model-credit" href="https://sketchfab.com/3d-models/none-9c284506f1e247348acd0de4151974d6" target="_blank" rel="noreferrer">3D 形象 by DanlyVostok · CC Attribution</a></div>
+          <div class="character-caption"><div class="name-line"><h1>Mori</h1><span class="level-tag">Lv. 03</span></div><p>你的专属 AI 伙伴 <span class="caption-dot">·</span> 今天也想陪着你</p><a class="model-credit" id="modelCredit" href="https://sketchfab.com/3d-models/none-9c284506f1e247348acd0de4151974d6" target="_blank" rel="noreferrer">3D 形象 by DanlyVostok · CC Attribution</a></div>
           <div class="mood-card"><div class="mood-top"><span>今天的心情</span><button id="moodRefresh" aria-label="随机心情">↻</button></div><div class="mood-content"><span class="mood-emoji" id="moodEmoji">🌱</span><div><strong id="moodTitle">元气满满</strong><small id="moodText">想和你一起探索新鲜事</small></div><span class="mood-wave">〰</span></div></div>
           <div class="scene-footer"><span><i></i> 陪伴模式已开启</span><span class="footer-sparkle">✦</span></div>
         </section>
