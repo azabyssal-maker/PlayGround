@@ -222,11 +222,22 @@ function setView(view) {
   toolView.hidden = isChat;
   workspace.classList.toggle('show-tool-view', !isChat);
   document.querySelectorAll('.nav-item').forEach((nav) => nav.classList.toggle('active', nav.dataset.view === view));
-  const labels = { chat: '和 Mori 聊聊', notes: '灵感便签', tasks: '今日计划' };
+  const labels = { chat: '和 Mori 聊聊', notes: '灵感便签', tasks: '今日计划', agent: 'Agent 工作台', chrome: 'Chrome 版本' };
   $('.breadcrumb strong').textContent = labels[view];
   if (view === 'notes') renderNotes();
   if (view === 'tasks') renderTasks();
+  if (view === 'agent') renderAgent();
+  if (view === 'chrome') renderChrome();
 }
+
+function renderAgent() {
+  toolView.innerHTML = `<div class="tool-heading"><div><span class="tool-eyebrow">MORI AGENT</span><h2>智能工作台</h2><p>把目标拆成可执行步骤，并允许 Mori 帮你整理、搜索、规划和执行本地任务。</p></div><button class="primary-action" data-action="agent-plan">＋ 新建目标</button></div><div class="agent-grid"><article class="agent-card"><span class="agent-card-icon">◫</span><div><small>研究与总结</small><strong>联网事实核查</strong><p>搜索当前信息，并保留可点击来源。</p></div></article><article class="agent-card"><span class="agent-card-icon">☑</span><div><small>执行与规划</small><strong>拆解今日计划</strong><p>把目标转换成清晰的下一步行动。</p></div></article><article class="agent-card"><span class="agent-card-icon">✎</span><div><small>创作与整理</small><strong>生成灵感便签</strong><p>把想法整理为标题、摘要和待办。</p></div></article></div><form class="agent-form" id="agentForm"><label for="agentGoal">你希望 Mori 完成什么目标？</label><textarea id="agentGoal" rows="4" maxlength="2000" placeholder="例如：帮我规划明天的学习计划，并把重点整理成便签"></textarea><div class="agent-actions"><select id="agentMode" aria-label="Agent 模式"><option value="research">研究并给出方案</option><option value="plan">拆成每日计划</option><option value="write">整理成便签</option></select><button class="primary-action" type="submit">启动 Agent</button></div></form><div class="agent-result" id="agentResult"><span>✦</span><p>目标会由 Mori 先拆解，再在需要时联网搜索或生成可保存的内容。</p></div>`;
+}
+
+function renderChrome() {
+  toolView.innerHTML = `<div class="tool-heading"><div><span class="tool-eyebrow">CHROME COMPANION</span><h2>Mori Chrome 版本</h2><p>通过 Chrome 侧边栏随时使用 Mori，无需切换标签页。</p></div><button class="primary-action" data-action="open-chrome-site">打开 Mori 网页版 ↗</button></div><div class="chrome-hero"><div class="chrome-visual"><span>m</span><div><strong>Mori 伴侣</strong><small>当前页面可随时聊聊</small></div></div><div class="chrome-copy"><span class="tool-eyebrow">安装说明</span><h3>在 Chrome 中加载扩展</h3><ol><li>打开 <b>chrome://extensions</b></li><li>开启右上角“开发者模式”</li><li>点击“加载已解压的扩展程序”</li><li>选择项目中的 <b>chrome-extension</b> 文件夹</li></ol><p>侧边栏可复用当前服务端和私密 AI API 配置。</p></div></div>`;
+}
+
 function renderNotes() {
   toolView.innerHTML = `<div class="tool-heading"><div><span class="tool-eyebrow">MORI WORKSPACE</span><h2>灵感便签</h2><p>把突然想到的点子先收好，内容只保存在这台设备的浏览器里。</p></div><button class="primary-action" data-action="new-note">＋ 写一张便签</button></div><form class="note-editor" id="noteForm"><label for="noteTitle">标题</label><input id="noteTitle" maxlength="80" placeholder="给这份灵感起个名字…" required><label for="noteBody">内容</label><textarea id="noteBody" rows="4" maxlength="2000" placeholder="记下你的想法、计划或想记住的事…" required></textarea><div class="editor-actions"><button type="button" class="quiet-action" data-action="cancel-note">取消</button><button type="submit" class="primary-action">保存便签</button></div></form><div class="note-grid">${notes.length ? notes.map((note) => `<article class="note-card"><div class="note-card-top"><span>✦ 灵感记录</span><button aria-label="删除便签" data-action="delete-note" data-id="${escapeHTML(note.id)}">×</button></div><h3>${escapeHTML(note.title)}</h3><p>${escapeHTML(note.body).replace(/\n/g,'<br>')}</p><time>${escapeHTML(note.date || '')}</time></article>`).join('') : '<div class="empty-state"><span>✎</span><strong>还没有便签</strong><p>把脑海里的小灵感写下来吧。</p></div>'}</div>`;
   $('#noteForm').hidden = true;
@@ -246,12 +257,81 @@ function renderAttachments() {
   }).join('') + (selectedFiles.length ? '<small class="attachment-disclaimer">附件暂存于本页；暂不上传或读取文件内容，发送时只会告知文件名。</small>' : '');
 }
 function formatBytes(bytes) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`; }
+
+const weatherPill = $('#weatherPill');
+const weatherText = $('#weatherText');
+const weatherIcon = $('#weatherIcon');
+
+async function loadWeather(latitude, longitude, placeName = '') {
+  try {
+    weatherText.textContent = '正在查询天气…';
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('weather unavailable');
+    const data = await response.json();
+    const temp = Math.round(data.current.temperature_2m);
+    const code = data.current.weather_code;
+    const icons = {0:'☀',1:'🌤',2:'⛅',3:'☁',45:'🌫',48:'🌫',51:'🌦',61:'🌧',63:'🌧',65:'🌧',71:'🌨',73:'🌨',75:'🌨',80:'🌦',81:'🌧',82:'⛈',95:'⛈',96:'⛈',99:'⛈'};
+    weatherIcon.textContent = icons[code] || '🌤';
+    weatherText.textContent = `${placeName ? placeName + ' · ' : ''}${temp}°`;
+    localStorage.setItem('mori.weather.v1', JSON.stringify({ latitude, longitude, placeName, temperature: temp, code, at: Date.now() }));
+  } catch {
+    weatherIcon.textContent = '⌁';
+    weatherText.textContent = '天气暂不可用';
+  }
+}
+
+async function resolvePlaceName(latitude, longitude) {
+  try {
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=zh-CN`, { headers: { 'Accept-Language': 'zh-CN' } });
+    if (!response.ok) return '';
+    const data = await response.json();
+    return data.address?.city || data.address?.town || data.address?.district || data.address?.county || data.address?.state || '';
+  } catch { return ''; }
+}
+
+function requestLocation() {
+  if (!navigator.geolocation) { weatherText.textContent = '浏览器不支持定位'; return; }
+  weatherText.textContent = '正在定位…';
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    const { latitude, longitude } = position.coords;
+    const placeName = await resolvePlaceName(latitude, longitude);
+    await loadWeather(latitude, longitude, placeName);
+  }, () => {
+    weatherIcon.textContent = '⌖';
+    weatherText.textContent = '点击允许定位或设置地点';
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 1800000 });
+}
+
+async function geocodeCity(city) {
+  try {
+    weatherText.textContent = '正在查询地点…';
+    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=zh&format=json`);
+    const data = await response.json();
+    if (!data.results?.length) { weatherText.textContent = '未找到该城市'; return; }
+    const place = data.results[0];
+    await loadWeather(place.latitude, place.longitude, place.name);
+  } catch { weatherText.textContent = '地点查询失败'; }
+}
+
+if (weatherPill) {
+  weatherPill.addEventListener('click', requestLocation);
+  try {
+    const cached = JSON.parse(localStorage.getItem('mori.weather.v1'));
+    if (cached && Date.now() - cached.at < 1800000) {
+      weatherIcon.textContent = '🌤';
+      weatherText.textContent = `${cached.placeName ? cached.placeName + ' · ' : ''}${cached.temperature}°`;
+    }
+  } catch {}
+  requestLocation();
+}
+
 function createSettingsDialog() {
   if ($('#settingsDialog')) return $('#settingsDialog');
   const dialog = document.createElement('dialog');
   dialog.id = 'settingsDialog';
   dialog.className = 'settings-dialog';
-  dialog.innerHTML = `<form method="dialog" class="dialog-card"><div class="dialog-heading"><div><span class="tool-eyebrow">YOUR MORI</span><h2>设置</h2></div><button class="dialog-close" aria-label="关闭">×</button></div><section class="setting-row"><div><strong>回复风格</strong><small>选择 Mori 的表达语气</small></div><select id="settingsTone"><option>温柔</option><option>活泼</option><option>简洁</option></select></section><section class="setting-row"><div><strong>自动朗读回复</strong><small>使用浏览器内置中文语音，语音由你的设备生成</small></div><input id="autoVoice" type="checkbox"></section><section class="setting-row"><div><strong>减少动态效果</strong><small>适合偏好静态界面的用户</small></div><input id="reduceMotion" type="checkbox"></section><section class="setting-row setting-note"><div><strong>AI 与隐私</strong><small id="aiServiceStatus">${escapeHTML(aiServiceStatusMessage)}</small></div></section><div class="dialog-actions"><button type="button" class="quiet-action" data-action="clear-local-data">清除便签和计划</button><button class="primary-action">完成</button></div></form>`;
+  dialog.innerHTML = `<form method="dialog" class="dialog-card"><div class="dialog-heading"><div><span class="tool-eyebrow">YOUR MORI</span><h2>设置</h2></div><button class="dialog-close" aria-label="关闭">×</button></div><section class="setting-row"><div><strong>回复风格</strong><small>选择 Mori 的表达语气</small></div><select id="settingsTone"><option>温柔</option><option>活泼</option><option>简洁</option></select></section><section class="setting-row"><div><strong>自动朗读回复</strong><small>使用浏览器内置中文语音，语音由你的设备生成</small></div><input id="autoVoice" type="checkbox"></section><section class="setting-row"><div><strong>减少动态效果</strong><small>适合偏好静态界面的用户</small></div><input id="reduceMotion" type="checkbox"></section><section class="setting-row"><div><strong>位置与天气</strong><small>使用浏览器定位，也可手动输入城市英文名（如 Beijing、Shanghai）</small></div><button type="button" class="quiet-action" id="locationSettingBtn">重新定位</button></section><section class="setting-row setting-note"><div><strong>AI 与隐私</strong><small id="aiServiceStatus">${escapeHTML(aiServiceStatusMessage)}</small></div></section><div class="dialog-actions"><button type="button" class="quiet-action" data-action="clear-local-data">清除便签和计划</button><button class="primary-action">完成</button></div></form>`;
   document.body.appendChild(dialog);
   dialog.addEventListener('change', (event) => {
     if (event.target.id === 'settingsTone') { replyTone = event.target.value; $('#toneBtn').innerHTML = `☼ <span>${replyTone}</span><span class="chevron">⌄</span>`; }
@@ -260,6 +340,11 @@ function createSettingsDialog() {
   });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
+    if (event.target.id === 'locationSettingBtn') {
+      const city = window.prompt('输入城市英文名（例如 Beijing、Shanghai、Tokyo）：');
+      if (!city) requestLocation();
+      else geocodeCity(city.trim());
+    }
     const clearButton = event.target.closest('[data-action="clear-local-data"]');
     if (clearButton && window.confirm('确定删除保存在本机的所有便签和计划吗？')) {
       notes = []; tasks = []; saveSaved(STORAGE.notes, notes); saveSaved(STORAGE.tasks, tasks);
@@ -318,6 +403,8 @@ toolView.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
+  if (action === 'open-chrome-site') window.open(location.origin, '_blank', 'noopener,noreferrer');
+  if (action === 'agent-plan') { const goal = $('#agentGoal'); if (goal) goal.focus(); }
   if (action === 'new-note') { $('#noteForm').hidden = false; $('#noteTitle').focus(); }
   if (action === 'cancel-note') { $('#noteForm').reset(); $('#noteForm').hidden = true; }
   if (action === 'delete-note') { notes = notes.filter((note) => note.id !== id); saveSaved(STORAGE.notes, notes); renderNotes(); }
@@ -334,6 +421,15 @@ toolView.addEventListener('submit', (event) => {
     event.preventDefault();
     tasks.unshift({ id: crypto.randomUUID(), text: $('#taskInput').value.trim(), done: false });
     saveSaved(STORAGE.tasks, tasks); renderTasks(); $('#taskInput').focus();
+  }
+  if (event.target.id === 'agentForm') {
+    event.preventDefault();
+    const goal = $('#agentGoal').value.trim();
+    if (!goal) { showToast('先告诉 Mori 你想完成的目标'); return; }
+    const mode = $('#agentMode').value;
+    const prefixes = { research: '请作为 Agent，先拆解研究目标，再给出可靠结论、关键步骤、潜在风险，并保留可核查来源：', plan: '请作为执行型 Agent，把目标拆成可执行的小步骤，并按今天、明天和本周排序：', write: '请作为写作 Agent，把目标整理成便签结构：标题、核心内容、下一步行动：' };
+    setView('chat');
+    sendMessage(`${prefixes[mode]}\n${goal}`);
   }
 });
 toolView.addEventListener('change', (event) => {
