@@ -200,12 +200,15 @@ const companionPanel = $('.companion-panel');
 const chatPanel = $('.chat-panel');
 const fileInput = $('#fileInput');
 const attachmentList = $('#attachmentList');
-const STORAGE = { notes: 'mori.notes.v1', tasks: 'mori.tasks.v1', motion: 'mori.reduceMotion.v1' };
+const STORAGE = { notes: 'mori.notes.v1', tasks: 'mori.tasks.v1', motion: 'mori.reduceMotion.v1', agent: 'mori.agentRuns.v1' };
 let selectedFiles = [];
 let attachmentObjectURLs = [];
 let notes = readSaved(STORAGE.notes, []);
 let tasks = readSaved(STORAGE.tasks, []);
 let currentView = 'chat';
+const AGENT_STORAGE = 'mori.agentRuns.v1';
+let agentRuns = readSaved(AGENT_STORAGE, []);
+let activeAgentRun = null;
 
 function readSaved(key, fallback) {
   try {
@@ -231,7 +234,9 @@ function setView(view) {
 }
 
 function renderAgent() {
-  toolView.innerHTML = `<div class="tool-heading"><div><span class="tool-eyebrow">MORI AGENT</span><h2>智能工作台</h2><p>把目标拆成可执行步骤，并允许 Mori 帮你整理、搜索、规划和执行本地任务。</p></div><button class="primary-action" data-action="agent-plan">＋ 新建目标</button></div><div class="agent-grid"><article class="agent-card"><span class="agent-card-icon">◫</span><div><small>研究与总结</small><strong>联网事实核查</strong><p>搜索当前信息，并保留可点击来源。</p></div></article><article class="agent-card"><span class="agent-card-icon">☑</span><div><small>执行与规划</small><strong>拆解今日计划</strong><p>把目标转换成清晰的下一步行动。</p></div></article><article class="agent-card"><span class="agent-card-icon">✎</span><div><small>创作与整理</small><strong>生成灵感便签</strong><p>把想法整理为标题、摘要和待办。</p></div></article></div><form class="agent-form" id="agentForm"><label for="agentGoal">你希望 Mori 完成什么目标？</label><textarea id="agentGoal" rows="4" maxlength="2000" placeholder="例如：帮我规划明天的学习计划，并把重点整理成便签"></textarea><div class="agent-actions"><select id="agentMode" aria-label="Agent 模式"><option value="research">研究并给出方案</option><option value="plan">拆成每日计划</option><option value="write">整理成便签</option></select><button class="primary-action" type="submit">启动 Agent</button></div></form><div class="agent-result" id="agentResult"><span>✦</span><p>目标会由 Mori 先拆解，再在需要时联网搜索或生成可保存的内容。</p></div>`;
+  const runItems = agentRuns.length ? agentRuns.slice(0, 5).map((run) => `<button class="agent-run ${activeAgentRun?.id === run.id ? 'active' : ''}" data-action="open-agent-run" data-id="${escapeHTML(run.id)}"><span class="run-status ${run.status}">${run.status === 'done' ? '✓' : run.status === 'running' ? '•••' : '!'}</span><span><strong>${escapeHTML(run.goal)}</strong><small>${escapeHTML(run.modeLabel)} · ${escapeHTML(run.date)}</small></span><b>${run.progress || 0}%</b></button>`).join('') : '<div class="agent-empty"><span>✦</span><strong>还没有执行记录</strong><p>描述目标，Mori 会拆成可见步骤并执行。</p></div>';
+  toolView.innerHTML = `<div class="agent-shell"><header class="agent-header"><div><span class="tool-eyebrow">MORI AUTONOMOUS WORKSPACE</span><h2>Agent 控制台</h2><p>目标规划、研究、内容整理与本地工作区联动。</p></div><button class="primary-action" data-action="reset-agent">＋ 新建任务</button></header><div class="agent-layout"><aside class="agent-sidebar"><div class="agent-sidebar-title"><span>任务历史</span><small>${agentRuns.length}</small></div>${runItems}</aside><main class="agent-main"><form class="agent-composer" id="agentForm"><div class="agent-composer-head"><span class="agent-avatar">m</span><div><strong>给 Mori 下达目标</strong><small>任务范围限定为研究、规划、便签与计划</small></div></div><textarea id="agentGoal" rows="4" maxlength="2000" placeholder="例如：研究本周高效的深度学习方法，整理成一份可执行计划"></textarea><div class="agent-actions"><div class="agent-mode-cards"><label><input type="radio" name="agentMode" value="research" checked><span>◉<b>研究</b></span></label><label><input type="radio" name="agentMode" value="plan"><span>☑<b>规划</b></span></label><label><input type="radio" name="agentMode" value="write"><span>✎<b>便签</b></span></label></div><button class="primary-action" type="submit">启动任务 <span>↑</span></button></div></form><section class="execution-panel" id="agentResult"><div class="execution-empty"><div class="execution-radar"><span>✦</span></div><h3>等待接收任务</h3><p>启动后可查看目标拆解、执行步骤与保存结果。</p></div></section></main></div></div>`;
+  if (activeAgentRun) renderAgentRun(activeAgentRun);
 }
 
 function renderChrome() {
@@ -326,6 +331,70 @@ if (weatherPill) {
   requestLocation();
 }
 
+
+const AGENT_MODE_LABELS = { research: '研究与核查', plan: '计划拆解', write: '便签整理' };
+
+function saveAgentRuns() { saveSaved(STORAGE.agent, agentRuns); }
+
+function renderAgentRun(run) {
+  activeAgentRun = run;
+  const panel = $('#agentResult');
+  if (!panel) return;
+  const steps = (run.steps || []).map((step, index) => `<div class="execution-step ${step.done ? 'done' : ''} ${step.active ? 'active' : ''}"><span>${step.done ? '✓' : index + 1}</span><div><strong>${escapeHTML(step.title)}</strong><small>${escapeHTML(step.detail || '')}</small></div></div>`).join('');
+  panel.innerHTML = `<div class="execution-head"><div><span class="execution-kicker">${run.status === 'running' ? '正在执行' : run.status === 'done' ? '执行完成' : '需要关注'} · ${escapeHTML(run.modeLabel)}</span><h3>${escapeHTML(run.goal)}</h3></div><div class="execution-progress"><strong>${run.progress || 0}%</strong><span><i style="width:${run.progress || 0}%"></i></span></div></div><div class="execution-body"><div class="execution-steps">${steps}</div><article class="execution-output"><div class="output-heading"><span>产出</span><small>${run.status === 'done' ? '已保存到本机工作区' : '生成中'}</small></div><div class="agent-output">${run.output ? escapeHTML(run.output).replace(/\n/g, '<br>') : '<p>Mori 正在整理信息…</p>'}</div>${Array.isArray(run.sources) && run.sources.length ? `<div class="message-sources"><span>参考来源</span>${run.sources.map((source) => `<a href="${escapeHTML(source.uri)}" target="_blank" rel="noopener noreferrer">${escapeHTML(source.title || new URL(source.uri).hostname)}</a>`).join('')}</div>` : ''}</article></div>`;
+}
+
+async function startAgentTask(goal, mode) {
+  const modeLabel = AGENT_MODE_LABELS[mode] || AGENT_MODE_LABELS.research;
+  const run = { id: crypto.randomUUID(), goal, mode, modeLabel, date: new Intl.DateTimeFormat('zh-CN', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }).format(new Date()), status:'running', progress:12, steps:[
+    { title:'理解目标', detail:'拆解用户意图与预期产物', done:true, active:false },
+    { title:'制定执行计划', detail:'选择研究、规划或整理路径', done:false, active:true },
+    { title:'生成可执行结果', detail:'整理结论并标记下一步', done:false, active:false },
+    { title:'保存工作区产物', detail:'写入便签或今日计划', done:false, active:false }
+  ], output:'', sources:[] };
+  agentRuns.unshift(run); activeAgentRun = run; saveAgentRuns(); renderAgent(); renderAgentRun(run);
+  showToast('Agent 已开始执行任务');
+
+  const prefixes = {
+    research: '请作为可执行研究 Agent：先列出3个关键步骤，再给出可靠结论、潜在风险和可核查来源；结尾给出“下一步”三条。',
+    plan: '请作为执行规划 Agent：把目标拆成今天、明天、本周三个时段的可执行步骤；每项使用“- [ ] 动作（约几分钟）”格式，并给出最小启动步骤。',
+    write: '请作为工作区整理 Agent：输出“标题：”一行、“摘要：”一段，以及至少3条“- [ ] ”下一步行动。不要编造事实。'
+  };
+  const messages = [{ role:'user', text:`${prefixes[mode]}
+任务目标：${goal}` }];
+
+  const advance = (index, progress) => {
+    run.steps.forEach((step, i) => { step.done = i < index; step.active = i === index; });
+    run.progress = progress; saveAgentRuns(); renderAgentRun(run);
+  };
+  advance(1, 28);
+  try {
+    const response = await fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ tone:replyTone, messages }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `请求失败（${response.status}）`);
+    advance(2, 72);
+    run.output = result.reply.trim(); run.sources = Array.isArray(result.sources) ? result.sources : [];
+
+    if (mode === 'plan') {
+      const items = [...run.output.matchAll(/- \[ \] ([^\n]+)/g)].map((match) => match[1].trim()).filter(Boolean).slice(0, 8);
+      if (items.length) { tasks = [...items.map((text) => ({ id: crypto.randomUUID(), text, done:false })), ...tasks].slice(0, 50); saveSaved(STORAGE.tasks, tasks); }
+    }
+    if (mode === 'write') {
+      const title = (run.output.match(/^标题：(.*)$/m) || [,'Mori 智能便签'])[1].trim();
+      const body = run.output.replace(/^标题：.*$/m,'').replace(/^摘要：/m,'').trim();
+      notes.unshift({ id:crypto.randomUUID(), title:title.slice(0,80), body:body.slice(0,2000), date:new Intl.DateTimeFormat('zh-CN',{month:'short',day:'numeric'}).format(new Date()) });
+      saveSaved(STORAGE.notes, notes);
+    }
+    run.steps.forEach((step) => { step.done = true; step.active = false; });
+    run.status = 'done'; run.progress = 100;
+  } catch (error) {
+    run.status = 'error'; run.progress = run.progress || 28;
+    run.output = `执行未完成：${error.message}
+请检查服务端 AI 配置后重试。`;
+  }
+  saveAgentRuns(); renderAgent(); renderAgentRun(run);
+}
+
 function createSettingsDialog() {
   if ($('#settingsDialog')) return $('#settingsDialog');
   const dialog = document.createElement('dialog');
@@ -405,6 +474,8 @@ toolView.addEventListener('click', (event) => {
   const { action, id } = button.dataset;
   if (action === 'open-chrome-site') window.open(location.origin, '_blank', 'noopener,noreferrer');
   if (action === 'agent-plan') { const goal = $('#agentGoal'); if (goal) goal.focus(); }
+  if (action === 'reset-agent') { activeAgentRun = null; renderAgent(); }
+  if (action === 'open-agent-run') { const run = agentRuns.find((item) => item.id === id); if (run) renderAgent(); renderAgentRun(run); }
   if (action === 'new-note') { $('#noteForm').hidden = false; $('#noteTitle').focus(); }
   if (action === 'cancel-note') { $('#noteForm').reset(); $('#noteForm').hidden = true; }
   if (action === 'delete-note') { notes = notes.filter((note) => note.id !== id); saveSaved(STORAGE.notes, notes); renderNotes(); }
@@ -426,12 +497,9 @@ toolView.addEventListener('submit', (event) => {
     event.preventDefault();
     const goal = $('#agentGoal').value.trim();
     if (!goal) { showToast('先告诉 Mori 你想完成的目标'); return; }
-    const mode = $('#agentMode').value;
-    const prefixes = { research: '请作为 Agent，先拆解研究目标，再给出可靠结论、关键步骤、潜在风险，并保留可核查来源：', plan: '请作为执行型 Agent，把目标拆成可执行的小步骤，并按今天、明天和本周排序：', write: '请作为写作 Agent，把目标整理成便签结构：标题、核心内容、下一步行动：' };
-    setView('chat');
-    sendMessage(`${prefixes[mode]}\n${goal}`);
-  }
-});
+    const mode = (toolView.querySelector('[name="agentMode"]:checked') || {}).value || 'research';
+    startAgentTask(goal, mode);
+  }});
 toolView.addEventListener('change', (event) => {
   const checkbox = event.target.closest('[data-action="toggle-task"]');
   if (!checkbox) return;
