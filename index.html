@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles-avatar.css">
   <link rel="stylesheet" href="styles-features.css">
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@7/dist/pixi.min.mjs","pixi-live2d-display/cubism4":"https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.5.0/dist/cubism4.min.mjs"}}
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
   </script>
 </head>
 <body>
@@ -25,8 +25,6 @@
         <button class="nav-item active" data-view="chat"><span class="nav-icon">◉</span><span>和 Mori 聊聊</span><span class="nav-dot"></span></button>
         <button class="nav-item" data-view="notes"><span class="nav-icon">▤</span><span>灵感便签</span></button>
         <button class="nav-item" data-view="tasks"><span class="nav-icon">☑</span><span>今日计划</span></button>
-        <button class="nav-item" data-view="agent"><span class="nav-icon">✦</span><span>Agent 工作台</span></button>
-        <button class="nav-item" data-view="chrome"><span class="nav-icon">◫</span><span>Chrome 版本</span></button>
       </nav>
       <div class="side-label side-label-spaced">最近对话 <button class="tiny-plus" id="newChat" aria-label="新建对话">＋</button></div>
       <div class="recent-list"><button class="recent active"><span class="recent-bullet"></span>周末去哪里放松？</button><button class="recent"><span class="recent-bullet"></span>给我一点灵感</button><button class="recent"><span class="recent-bullet"></span>晚餐吃什么好呢</button></div>
@@ -41,7 +39,7 @@
       <section class="workspace" id="workspace">
         <section class="companion-panel" aria-label="虚拟伙伴">
           <div class="scene-glow"></div><div class="scene-orbit orbit-one"></div><div class="scene-orbit orbit-two"></div>
-          <button class="weather-pill" id="weatherPill" type="button" title="刷新位置与天气"><span id="weatherIcon">⌖</span> <span id="weatherText">正在定位…</span></button>
+          <button class="weather-pill" id="weatherButton" type="button" title="点击授权位置并查看当地天气"><span id="weatherIcon">☀</span> <span id="weatherText">开启当地天气</span> <span class="weather-divider"></span> <span id="weatherHint">仅在授权后定位</span></button>
           <div class="character-wrap" id="character" role="button" tabindex="0" aria-label="摸摸 Mori">
             <canvas id="avatarCanvas" aria-label="Mori 的 3D 虚拟形象"></canvas>
             <div class="character-shadow"></div>
@@ -53,7 +51,7 @@
             </div>
             <div class="tap-hint">点我一下 ✨</div>
           </div>
-          <div class="character-caption"><div class="name-line"><h1>Mori</h1><span class="level-tag">Lv. 03</span></div><p>你的专属 AI 伙伴 <span class="caption-dot">·</span> 今天也想陪着你</p><a class="model-credit" id="modelCredit" href="https://sketchfab.com/3d-models/none-9c284506f1e247348acd0de4151974d6" target="_blank" rel="noreferrer">3D 形象 by DanlyVostok · CC Attribution</a></div>
+          <div class="character-caption"><div class="name-line"><h1>Mori</h1><span class="level-tag">Lv. 03</span></div><p>你的专属 AI 伙伴 <span class="caption-dot">·</span> 今天也想陪着你</p><a class="model-credit" href="https://sketchfab.com/3d-models/none-9c284506f1e247348acd0de4151974d6" target="_blank" rel="noreferrer">3D 形象 by DanlyVostok · CC Attribution</a></div>
           <div class="mood-card"><div class="mood-top"><span>今天的心情</span><button id="moodRefresh" aria-label="随机心情">↻</button></div><div class="mood-content"><span class="mood-emoji" id="moodEmoji">🌱</span><div><strong id="moodTitle">元气满满</strong><small id="moodText">想和你一起探索新鲜事</small></div><span class="mood-wave">〰</span></div></div>
           <div class="scene-footer"><span><i></i> 陪伴模式已开启</span><span class="footer-sparkle">✦</span></div>
         </section>

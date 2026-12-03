@@ -32,20 +32,3 @@ AI_API_KEY="your-key" ./start.sh
 ```
 
 You can alternatively use `GEMINI_API_KEY`. The default model is `gemini-2.5-flash`; override it with `GEMINI_MODEL` if needed. The key stays on the server and is not sent to the browser. Without a key, the site still loads, but AI chat and search are unavailable. API availability, free quotas, model access, and Google Search grounding limits depend on Google's current account and region policies. Mori's spoken replies use your browser's built-in speech synthesis and do not require an API key.
-
-## Features
-
-- **Weather:** Mori asks the browser for location permission, then uses Open-Meteo for current weather and Open-Meteo geocoding for manual city lookup. If permission is denied or a network request fails, Mori shows a clear fallback instead of inventing weather data. Location lookup is refreshed manually or by the weather button.
-- **Workspace:** Local notes and today's plan are stored in `localStorage` on the current browser/device.
-- **Agent workspace:** Research, planning, and writing modes turn a goal into a structured prompt for Mori's model-backed chat. This is a safe task assistant: it does not claim operating-system access, autonomous shell execution, or unlimited background control.
-- **Chrome Side Panel:** The `chrome-extension` directory contains a Manifest V3 side-panel extension that loads Mori in Chrome. It reuses the Mori server and does not store AI keys in extension code.
-
-## Chrome installation
-
-1. Start Mori locally with `./start.sh`.
-2. Open `chrome://extensions` in Chrome.
-3. Enable **Developer mode**.
-4. Choose **Load unpacked** and select the project's `chrome-extension` directory.
-5. Open Mori from the extensions button and pin it, or click the Mori action to open the Side Panel.
-
-The extension expects Mori at `http://127.0.0.1:3000/` by default. If Mori is hosted elsewhere, enter that complete URL when prompted. For a published extension or remote deployment, the server URL must use HTTPS and permit embedding in Chrome; browser, location, and iframe policies may also require the deployment to be served securely.
