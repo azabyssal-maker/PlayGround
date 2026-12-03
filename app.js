@@ -7,11 +7,7 @@ let toastTimer;
 let replyTone = '温柔';
 let chatHistory = [];
 let activeReplies = 0;
-let aiServiceStatusMessage = '正在检查 AI 服务…';
-let aiServiceStatus = null;
-let aiProvider = localStorage.getItem('mori.aiProvider.v1') || 'ollama';
-let approvedLocation = null;
-const pendingProposals = new Map();
+let aiServiceStatusMessage = '正在检查 AI 服务…聊天内容会发送到你配置的 AI 服务；便签和计划仍只保存在本机。';
 
 function setAvatarReplying(isReplying) {
   const character = $('#character');
@@ -52,18 +48,12 @@ function escapeHTML(text) {
 function timeNow() {
   return new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
 }
-function appendMessage(text, who, sources = [], proposals = []) {
+function appendMessage(text, who, sources = []) {
   const row = document.createElement('div');
   row.className = `message-row ${who === 'user' ? 'user-row' : 'assistant-row'}`;
   const safe = escapeHTML(text).replace(/\n/g,'<br>');
   const sourceLinks = sources.length ? `<div class="message-sources"><span>参考来源</span>${sources.map((source) => `<a href="${escapeHTML(source.uri)}" target="_blank" rel="noopener noreferrer">${escapeHTML(source.title || new URL(source.uri).hostname)}</a>`).join('')}</div>` : '';
-  const proposalCards = proposals.map((proposal) => {
-    const id = crypto.randomUUID();
-    pendingProposals.set(id, proposal);
-    const isNote = proposal.type === 'note';
-    return `<section class="agent-proposal"><strong>${isNote ? '✎ Mori 起草了一张便签' : '☑ Mori 起草了一项计划'}</strong>${isNote ? `<h4>${escapeHTML(proposal.title || '未命名便签')}</h4><p>${escapeHTML(proposal.body || '').replace(/\n/g, '<br>')}</p>` : `<p>${escapeHTML(proposal.text || '')}</p>`}<div><button class="primary-action" data-proposal-action="approve" data-proposal-id="${id}">确认保存到本机</button><button class="quiet-action" data-proposal-action="dismiss" data-proposal-id="${id}">先不保存</button></div></section>`;
-  }).join('');
-  row.innerHTML = `${who === 'assistant' ? '<span class="message-avatar">m</span>' : ''}<div class="message-content"><span class="message-author">${who === 'assistant' ? 'Mori' : '小满'} <time>${timeNow()}</time></span><div class="bubble">${safe}</div>${proposalCards}${sourceLinks}${who === 'assistant' ? '<div class="message-reactions"><button class="reaction" aria-label="喜欢">♡</button><button class="reaction" aria-label="复制">▢</button><button class="reaction speak-button" aria-label="朗读回复" title="朗读回复">🔊</button></div>' : ''}</div>${who === 'user' ? '<span class="message-avatar">林</span>' : ''}`;
+  row.innerHTML = `${who === 'assistant' ? '<span class="message-avatar">m</span>' : ''}<div class="message-content"><span class="message-author">${who === 'assistant' ? 'Mori' : '小满'} <time>${timeNow()}</time></span><div class="bubble">${safe}</div>${sourceLinks}${who === 'assistant' ? '<div class="message-reactions"><button class="reaction" aria-label="喜欢">♡</button><button class="reaction" aria-label="复制">▢</button><button class="reaction speak-button" aria-label="朗读回复" title="朗读回复">🔊</button></div>' : ''}</div>${who === 'user' ? '<span class="message-avatar">林</span>' : ''}`;
   messages.appendChild(row);
   messages.scrollTop = messages.scrollHeight;
   return row;
@@ -80,8 +70,6 @@ async function requestMoriReply() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       tone: replyTone,
-      provider: aiProvider,
-      location: /天气|气温|温度|下雨|降雨|风速/.test(chatHistory.at(-1)?.text || '') ? approvedLocation : null,
       messages: chatHistory.slice(-20).map(({ role, text }) => ({ role, text })),
     }),
   });
@@ -113,12 +101,12 @@ async function sendMessage(text) {
     if (replyTone === '简洁') reply = reply.split('\n\n').slice(0,3).join('\n\n');
     if (replyTone === '活泼') reply += '\n\n走吧～我们一起把它变有趣！✌️';
     typing.remove();
-    appendMessage(reply,'assistant', Array.isArray(result.sources) ? result.sources : [], Array.isArray(result.proposals) ? result.proposals : []);
+    appendMessage(reply,'assistant', Array.isArray(result.sources) ? result.sources : []);
     chatHistory.push({role:'assistant',text:reply});
     if (localStorage.getItem('mori.voice.v1') !== '0') speakText(reply);
   } catch (error) {
     typing.remove();
-    appendMessage(`我这次没能完成请求：${error.message}\n\n可以在设置中切换 AI 服务，或查看服务状态与配置说明。`,'assistant');
+    appendMessage(`我这次没能连上 AI：${error.message}\n\n请检查服务端是否已配置 AI_API_KEY，并确认网络连接正常。`,'assistant');
     console.error('Mori chat request failed:', error);
   } finally {
     setReplyState(false);
@@ -263,15 +251,9 @@ function createSettingsDialog() {
   const dialog = document.createElement('dialog');
   dialog.id = 'settingsDialog';
   dialog.className = 'settings-dialog';
-  dialog.innerHTML = `<form method="dialog" class="dialog-card"><div class="dialog-heading"><div><span class="tool-eyebrow">YOUR MORI</span><h2>设置</h2></div><button class="dialog-close" aria-label="关闭">×</button></div><section class="setting-row"><div><strong>AI 服务</strong><small>本地 Ollama 免费且不需要 API 密钥；Gemini 需要你自己的服务端密钥</small></div><select id="settingsProvider"><option value="ollama">Ollama 本地 Agent</option><option value="gemini">Gemini 云端</option></select></section><section class="setting-row"><div><strong>回复风格</strong><small>选择 Mori 的表达语气</small></div><select id="settingsTone"><option>温柔</option><option>活泼</option><option>简洁</option></select></section><section class="setting-row"><div><strong>自动朗读回复</strong><small>使用浏览器内置中文语音，语音由你的设备生成</small></div><input id="autoVoice" type="checkbox"></section><section class="setting-row"><div><strong>减少动态效果</strong><small>适合偏好静态界面的用户</small></div><input id="reduceMotion" type="checkbox"></section><section class="setting-row setting-note"><div><strong>AI 与隐私 / 服务状态</strong><small id="aiServiceStatus">${escapeHTML(aiServiceStatusMessage)}</small></div></section><div class="dialog-actions"><button type="button" class="quiet-action" data-action="clear-local-data">清除便签和计划</button><button class="primary-action">完成</button></div></form>`;
+  dialog.innerHTML = `<form method="dialog" class="dialog-card"><div class="dialog-heading"><div><span class="tool-eyebrow">YOUR MORI</span><h2>设置</h2></div><button class="dialog-close" aria-label="关闭">×</button></div><section class="setting-row"><div><strong>回复风格</strong><small>选择 Mori 的表达语气</small></div><select id="settingsTone"><option>温柔</option><option>活泼</option><option>简洁</option></select></section><section class="setting-row"><div><strong>自动朗读回复</strong><small>使用浏览器内置中文语音，语音由你的设备生成</small></div><input id="autoVoice" type="checkbox"></section><section class="setting-row"><div><strong>减少动态效果</strong><small>适合偏好静态界面的用户</small></div><input id="reduceMotion" type="checkbox"></section><section class="setting-row setting-note"><div><strong>AI 与隐私</strong><small id="aiServiceStatus">${escapeHTML(aiServiceStatusMessage)}</small></div></section><div class="dialog-actions"><button type="button" class="quiet-action" data-action="clear-local-data">清除便签和计划</button><button class="primary-action">完成</button></div></form>`;
   document.body.appendChild(dialog);
   dialog.addEventListener('change', (event) => {
-    if (event.target.id === 'settingsProvider') {
-      aiProvider = event.target.value;
-      localStorage.setItem('mori.aiProvider.v1', aiProvider);
-      showToast(aiProvider === 'ollama' ? '已切换到本地 Ollama Agent' : '已切换到 Gemini 云端服务');
-      refreshAIServiceStatus();
-    }
     if (event.target.id === 'settingsTone') { replyTone = event.target.value; $('#toneBtn').innerHTML = `☼ <span>${replyTone}</span><span class="chevron">⌄</span>`; }
     if (event.target.id === 'autoVoice') localStorage.setItem('mori.voice.v1', event.target.checked ? '1' : '0');
     if (event.target.id === 'reduceMotion') { localStorage.setItem(STORAGE.motion, event.target.checked ? '1' : '0'); document.documentElement.classList.toggle('reduce-motion', event.target.checked); }
@@ -308,7 +290,6 @@ attachmentList.addEventListener('click', (event) => {
 $('#upgradeBtn').addEventListener('click',() => showToast('Mori Plus 需要后续接入服务，目前仍是本地体验 ✨'));
 $('#settingsBtn').addEventListener('click', () => {
   const dialog = createSettingsDialog();
-  $('#settingsProvider').value = aiProvider;
   $('#settingsTone').value = replyTone;
   $('#autoVoice').checked = localStorage.getItem('mori.voice.v1') !== '0';
   $('#reduceMotion').checked = localStorage.getItem(STORAGE.motion) === '1';
@@ -327,29 +308,6 @@ $('#chatMenu').addEventListener('click', () => {
   } else if (action === '2') $('#newChat').click();
 });
 document.querySelectorAll('.nav-item').forEach((item) => item.addEventListener('click', () => setView(item.dataset.view)));
-messages.addEventListener('click', (event) => {
-  const actionButton = event.target.closest('[data-proposal-action]');
-  if (!actionButton) return;
-  const proposal = pendingProposals.get(actionButton.dataset.proposalId);
-  if (!proposal) return;
-  const card = actionButton.closest('.agent-proposal');
-  if (actionButton.dataset.proposalAction === 'approve') {
-    if (proposal.type === 'note') {
-      notes.unshift({ id: crypto.randomUUID(), title: proposal.title || '未命名便签', body: proposal.body || '', date: new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' }).format(new Date()) });
-      saveSaved(STORAGE.notes, notes);
-      showToast('便签已由你确认并保存到本机');
-    } else if (proposal.type === 'task') {
-      tasks.unshift({ id: crypto.randomUUID(), text: proposal.text || '', done: false });
-      saveSaved(STORAGE.tasks, tasks);
-      showToast('计划已由你确认并保存到本机');
-    }
-  } else {
-    showToast('已忽略这份草稿，未保存任何内容');
-  }
-  pendingProposals.delete(actionButton.dataset.proposalId);
-  card?.replaceChildren(Object.assign(document.createElement('strong'), { textContent: actionButton.dataset.proposalAction === 'approve' ? '✓ 已按你的确认保存到本机' : '已取消，不会保存这份草稿' }));
-});
-
 document.querySelectorAll('.recent').forEach((item) => item.addEventListener('click',() => {
   document.querySelectorAll('.recent').forEach((recent) => recent.classList.remove('active'));
   item.classList.add('active');
@@ -387,69 +345,15 @@ toolView.addEventListener('change', (event) => {
 });
 if (localStorage.getItem(STORAGE.motion) === '1') document.documentElement.classList.add('reduce-motion');
 $('#todayLabel').textContent = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric'}).format(new Date());
-
-async function fetchApprovedWeather() {
-  if (!approvedLocation) throw new Error('尚未获得位置授权');
-  const response = await fetch('/api/weather', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ location: approvedLocation }),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || '天气暂时无法获取');
-  return result.current;
-}
-
-async function requestWeatherLocation(refreshOnly = false) {
-  if (!navigator.geolocation) {
-    showToast('当前浏览器不支持位置授权');
-    return;
-  }
-  const weatherButton = $('#weatherButton');
-  weatherButton.disabled = true;
-  $('#weatherText').textContent = '正在获取位置…';
-  $('#weatherHint').textContent = '仅在授权后定位';
-  navigator.geolocation.getCurrentPosition(async (position) => {
-    approvedLocation = {
-      latitude: Number(position.coords.latitude.toFixed(4)),
-      longitude: Number(position.coords.longitude.toFixed(4)),
-    };
-    try {
-      const current = await fetchApprovedWeather();
-      const code = current?.weather_code;
-      const icon = code == null ? '🌤️' : (code <= 1 ? '☀️' : code <= 3 ? '☁️' : code <= 67 ? '🌧️' : code <= 77 ? '🌨️' : '⛈️');
-      $('#weatherIcon').textContent = icon;
-      $('#weatherText').textContent = `${Math.round(current.temperature_2m)}°C`;
-      $('#weatherHint').textContent = refreshOnly ? '已刷新当地天气' : '已授权 · 点击刷新';
-      weatherButton.title = '刷新授权位置的当地天气';
-      showToast('已显示当前位置天气；坐标仅用于天气请求');
-    } catch (error) {
-      $('#weatherText').textContent = '天气获取失败';
-      $('#weatherHint').textContent = '点击重试';
-      showToast(error.message);
-    } finally { weatherButton.disabled = false; }
-  }, (error) => {
-    approvedLocation = null;
-    $('#weatherText').textContent = '开启当地天气';
-    $('#weatherHint').textContent = error.code === 1 ? '已拒绝位置授权' : '定位失败，点击重试';
-    weatherButton.disabled = false;
-  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-}
-
-$('#weatherButton').addEventListener('click', () => requestWeatherLocation(Boolean(approvedLocation)));
 function refreshAIServiceStatus() {
   return fetch('/api/status', { cache: 'no-store' }).then((response) => response.ok ? response.json() : null).then((status) => {
-    if (!status) throw new Error('status unavailable');
-    const providerStatus = aiProvider === 'ollama'
-      ? (status.ollama?.available
-          ? (status.ollama.installed ? `Ollama 已连接，本地模型 ${status.ollama.model} 可用。` : `Ollama 已连接，但模型 ${status.ollama.model} 尚未下载。请运行 ollama pull ${status.ollama.model}。`)
-          : 'Ollama 未运行或不可连接。请安装并启动 Ollama。')
-      : (status.gemini?.configured ? `Gemini 已配置（${status.gemini.model}）。` : 'Gemini 未配置。请在服务端设置 AI_API_KEY 或 GEMINI_API_KEY。');
-    aiServiceStatusMessage = `${providerStatus} 聊天内容会发送到所选 AI 服务；便签、计划和已批准草稿只保存在本机。`;
+    aiServiceStatusMessage = status?.configured
+      ? '已连接 AI 对话与联网搜索服务。聊天内容会发送到服务端配置的 AI 服务；便签和计划仍只保存在本机。'
+      : 'AI 服务未配置：需要在服务端设置 AI_API_KEY。聊天内容会发送到 AI 服务；便签和计划仍只保存在本机。';
     const label = $('#aiServiceStatus');
     if (label) label.textContent = aiServiceStatusMessage;
   }).catch(() => {
-    aiServiceStatusMessage = 'AI 服务状态未知：请使用项目自带的服务端启动。便签和计划仍只保存在本机。';
+    aiServiceStatusMessage = 'AI 服务未连接：请使用项目自带的服务端启动，并设置 AI_API_KEY。';
     const label = $('#aiServiceStatus');
     if (label) label.textContent = aiServiceStatusMessage;
   });
