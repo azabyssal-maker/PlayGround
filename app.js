@@ -151,6 +151,11 @@ messages.addEventListener('click',(event) => {
   }
 });
 
+const modelCredit = $('#modelCredit');
+if (modelCredit) {
+  modelCredit.addEventListener('contextmenu', (event) => event.preventDefault());
+}
+
 const moodRefresh = $('#moodRefresh');
 moodRefresh.addEventListener('click',() => {
   const choices = moods.filter((mood) => mood.title !== $('#moodTitle').textContent);

@@ -17,6 +17,13 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.moc3': 'application/octet-stream',
+  '.motion3.json': 'application/json; charset=utf-8',
+  '.physics3.json': 'application/json; charset=utf-8',
+  '.model3.json': 'application/json; charset=utf-8',
+  '.cdi3.json': 'application/json; charset=utf-8',
+  '.pose3.json': 'application/json; charset=utf-8',
+  '.exp3.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
 };
 
