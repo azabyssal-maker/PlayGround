@@ -25,6 +25,8 @@
         <button class="nav-item active" data-view="chat"><span class="nav-icon">◉</span><span>和 Mori 聊聊</span><span class="nav-dot"></span></button>
         <button class="nav-item" data-view="notes"><span class="nav-icon">▤</span><span>灵感便签</span></button>
         <button class="nav-item" data-view="tasks"><span class="nav-icon">☑</span><span>今日计划</span></button>
+        <button class="nav-item" data-view="agent"><span class="nav-icon">✦</span><span>Agent 工作台</span></button>
+        <button class="nav-item" data-view="chrome"><span class="nav-icon">◫</span><span>Chrome 版本</span></button>
       </nav>
       <div class="side-label side-label-spaced">最近对话 <button class="tiny-plus" id="newChat" aria-label="新建对话">＋</button></div>
       <div class="recent-list"><button class="recent active"><span class="recent-bullet"></span>周末去哪里放松？</button><button class="recent"><span class="recent-bullet"></span>给我一点灵感</button><button class="recent"><span class="recent-bullet"></span>晚餐吃什么好呢</button></div>
@@ -39,7 +41,7 @@
       <section class="workspace" id="workspace">
         <section class="companion-panel" aria-label="虚拟伙伴">
           <div class="scene-glow"></div><div class="scene-orbit orbit-one"></div><div class="scene-orbit orbit-two"></div>
-          <div class="weather-pill"><span>☀</span> 杭州 · 22° <span class="weather-divider"></span> 很适合散散步</div>
+          <button class="weather-pill" id="weatherPill" type="button" title="刷新位置与天气"><span id="weatherIcon">⌖</span> <span id="weatherText">正在定位…</span></button>
           <div class="character-wrap" id="character" role="button" tabindex="0" aria-label="摸摸 Mori">
             <canvas id="avatarCanvas" aria-label="Mori 的 3D 虚拟形象"></canvas>
             <div class="character-shadow"></div>

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Mori AI Companion",
+  "description": "把 Mori AI 伴侣放进 Chrome Side Panel。",
+  "version": "1.0.0",
+  "permissions": ["sidePanel"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "打开 Mori"
+  },
+  "icons": {
+    "16": "icon.svg",
+    "32": "icon.svg",
+    "48": "icon.svg",
+    "128": "icon.svg"
+  }
+}
