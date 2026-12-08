@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>雾港异相</title>
+<style>
+:root{--fog:#aeb2a8;--rust:#8a251d;--ink:#080909}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080909;color:#d9ddd4;font-family:ui-monospace,"Courier New",monospace}canvas{display:block;width:100%;height:100%;image-rendering:auto}#ui{position:absolute;inset:0;pointer-events:none}.top{position:absolute;left:20px;top:18px}.title{font-family:Georgia,"Times New Roman",serif;font-size:18px;letter-spacing:.16em;text-transform:uppercase;color:#d7dad2;text-shadow:0 2px 8px #000}.sub{margin-top:4px;font-size:11px;color:#9fa49b}.objective{position:absolute;right:20px;top:18px;text-align:right;font-size:12px;text-shadow:0 2px 6px #000}.objective b{display:block;color:#c44b3e;margin-top:5px;font-size:14px}.status{position:absolute;left:20px;bottom:18px;width:min(260px,38vw)}.bar{height:5px;border:1px solid #777;background:#171817}.bar>i{display:block;width:100%;height:100%;background:#b9c1b4;transition:width .2s}.bar.panic>i{background:#a52c22}.san{margin-top:7px;font-size:10px;letter-spacing:.12em;color:#aeb3a8}.inv{position:absolute;right:20px;bottom:18px;display:flex;gap:7px}.sigil{width:38px;height:38px;border:1px solid #656960;background:#15161599;display:grid;place-items:center;font-size:17px;color:#555;transform:rotate(45deg)}.sigil span{transform:rotate(-45deg)}.sigil.on{color:#cbd1c4;border-color:#aaa;box-shadow:0 0 15px #b7bbaa55}.hint{position:absolute;left:50%;bottom:65px;transform:translateX(-50%);padding:8px 12px;background:#111d;border:1px solid #5c6059;color:#daddd4;font-size:12px;opacity:0;transition:.25s}.hint.show{opacity:1}.start{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,#30332f 0,#121411 55%,#050606 100%);pointer-events:auto;transition:opacity .8s}.start.hide{opacity:0;pointer-events:none}.card{text-align:center;max-width:620px;padding:24px}.mark{font-size:64px;color:#8f3027;text-shadow:0 0 30px #722019}.card h1{font-family:Georgia,serif;letter-spacing:.28em;font-weight:400;font-size:clamp(28px,6vw,64px);margin:8px 0}.card p{color:#aeb3aa;line-height:1.8;font-size:13px}.card button{margin-top:20px;border:1px solid #8a8d84;background:#1b1d1a;color:#e1e4dc;padding:13px 28px;font:12px ui-monospace,monospace;letter-spacing:.18em;cursor:pointer}.card button:hover{border-color:#babdad}.controls{position:absolute;left:20px;bottom:62px;font-size:9px;color:#747970;line-height:1.7}.touch{display:none;position:absolute;inset:0;pointer-events:none}.joystick{position:absolute;width:118px;height:118px;left:18px;bottom:35px;border-radius:50%;border:1px solid #aaa3;background:#1115;pointer-events:auto}.knob{position:absolute;width:48px;height:48px;left:35px;top:35px;border-radius:50%;background:#c3c7bd55;border:1px solid #bbb7}.act{position:absolute;right:24px;bottom:55px;width:72px;height:72px;border-radius:50%;border:1px solid #aaa7;background:#1117;color:#ddd;pointer-events:auto;font:11px monospace}@media(pointer:coarse){.touch{display:block}.controls{display:none}.status{bottom:132px}.inv{bottom:132px}.top{top:12px}.objective{top:12px}.title{font-size:14px}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+<div class="top"><div class="title">雾港异相</div><div class="sub">第 3 区 · 1974 年 11 月 4 日</div></div>
+<div class="objective">当前目标<b id="goal">寻找三枚镇墓符记</b></div>
+<div class="status"><div class="bar" id="bar"><i id="health"></i></div><div class="san">理智 <span id="panic">稳定</span></div></div>
+<div class="inv" id="inv"><div class="sigil" id="s0"><span>Ⅰ</span></div><div class="sigil" id="s1"><span>Ⅱ</span></div><div class="sigil" id="s2"><span>Ⅲ</span></div></div>
+<div class="hint" id="hint"></div><div class="controls">WASD / 方向键 移动<br>SHIFT 疾跑　E 互动</div>
+<div class="touch"><div class="joystick" id="joy"><div class="knob" id="knob"></div></div><button class="act" id="act">互动</button></div>
+</div>
+<div class="start" id="start"><div class="card"><div class="mark">☾</div><h1>雾港异相</h1><p>1938年的钟楼停止了敲响。<br>三枚符记被埋在工业区。<br>不要让“雾中人”听见你的呼吸。</p><button id="begin">进入雾港</button></div></div>
+<script>
+const canvas=c=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const keys={},mouse={x:0,y:0};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLower()==='e')interact()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let started=false,won=false,dead=false,last=0,shake=0,flash=0,found=0,health=100,doorMessage=false;
+const player={x:500,y:530,r:11,ang:0};
+const walls=[{x:0,y:0,w:1100,h:35},{x:0,y:765,w:1100,h:35},{x:0,y:35,w:35,h:730},{x:1065,y:35,w:35,h:730},{x:170,y:35,w:28,h:190},{x:170,y:225,w:220,h:28},{x:390,y:225,w:28,h:190},{x:170,y:415,w:248,h:28},{x:610,y:35,w:28,h:300},{x:638,y:307,w:240,h:28},{x:878,y:35,w:28,h:300},{x:610,y:530,w:28,h:235},{x:638,y:530,w:260,h:28},{x:898,y:530,w:28,h:235},{x:0,y:630,w:240,h:28},{x:240,y:630,w:28,h:135},{x:0,y:500,w:115,h:28},{x:115,y:500,w:28,h:130}];
+const items=[{x:310,y:120,n:0,taken:false},{x:740,y:210,n:1,taken:false},{x:985,y:690,n:2,taken:false}];
+const exits=[{x:1005,y:520,w:60,h:110}];
+const monster={x:520,y:700,r:16,active:false,stun:0,phase:0};
+const particles=[];
+for(let i=0;i<150;i++)particles.push({x:Math.random()*1100,y:Math.random()*800,s:20+Math.random()*70,a:Math.random()*6,v:.05+Math.random*.12});
+function collides(x,y,r){if(x-r<35||x+r>1065||y-r<35||y+r>765)return true;for(const w of walls)if(x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h)return true;return false}
+function interact(){if(!started||dead||won)return;let near=-1;items.forEach((it,i)=>{if(!it.taken&&Math.hypot(player.x-it.x,player.y-it.y)<55)near=i});if(near>=0){items[near].taken=true;found++;document.getElementById('s'+near).classList.add('on');showHint('取到符记 '+items[near].n+1+'  /  '+found+'枚');if(found>=3){document.getElementById('goal').textContent='前往钟楼区的铁门'} }else if(Math.hypot(player.x-1035,player.y-575)<75){if(found>=3){won=true;showHint('钟声再度响起……');}else showHint('铁门被符文锁住  ·  缺少 '+(3-found)+'枚符记')}}
+let hintT=0;function showHint(t){const h=document.getElementById('hint');h.textContent=t;h.classList.add('show');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove('show'),2200)}
+document.getElementById('begin').onclick=()=>{document.getElementById('start').classList.add('hide');started=true;showHint('符记散落在雾中');};document.getElementById('act').onclick=interact;
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');let joyId=null,jdx=0,jdy=0;joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId)});joy.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),m=Math.min(l,35);jdx=dx/l*m||0;jdy=dy/l*m||0;knob.style.transform=`translate(${jdx}px,${jdy}px)`});joy.addEventListener('pointerup',()=>{joyId=null;jdx=jdy=0;knob.style.transform=''});
+function update(dt){if(!started||dead||won)return;let dx=jdx/35,dy=jdy/35;if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;let l=Math.hypot(dx,dy);if(l){dx/=l;dy/=l;let sp=(keys.shift?205:125)*dt;if(!collides(player.x+dx*sp,player.y,11))player.x+=dx*sp;if(!collides(player.x,player.y+dy*sp,11))player.y+=dy*sp;player.ang=Math.atan2(dy,dx)}
+if(found>=2&&!monster.active&&player.x>900)monster.active=true;if(monster.active&&!monster.stun){let mx=player.x-monster.x,my=player.y-monster.y,ml=Math.max(1,Math.hypot(mx,my));mx/=ml;my/=ml;let ms=(68+(found*8))*dt;if(!collides(monster.x+mx*ms,monster.y,16))monster.x+=mx*ms;if(!collides(monster.x,monster.y+my*ms,16))monster.y+=my*ms}if(Math.hypot(player.x-monster.x,player.y-monster.y)<25&&monster.active){health-=38*dt;shake=10;if(health<=0){dead=true;showHint('你被雾吞没了')}}else health=Math.min(100,health+(3*dt));monster.phase+=dt*4;
+let near=false;items.forEach(it=>{if(!it.taken&&Math.hypot(player.x-it.x,player.y-it.y)<55)near=true});if(Math.hypot(player.x-1035,player.y-575)<75)near=true;document.getElementById('hint').classList.toggle('show',near&&hintT<Date.now());document.getElementById('health').style.width=health+'%';document.getElementById('bar').classList.toggle('panic',health<50);document.getElementById('panic').textContent=health<50?'失控':'稳定';}
+function draw(){ctx.save();let sx=(Math.random-.5)*shake,sy=(Math.random-.5)*shake;ctx.translate(sx,sy);shake*=.88;
+let grd=ctx.createRadialGradient(player.x,player.y,40,player.x,player.y,600);grd.addColorStop(0,'#7f8479');grd.addColorStop(.45,'#686d63');grd.addColorStop(1,'#252924');ctx.fillStyle=grd;ctx.fillRect(-20,-20,W+40,H+40);
+// industrial floor
+ctx.fillStyle='#383c36';ctx.fillRect(35,35,1030,730);ctx.strokeStyle='#555a51';ctx.lineWidth=1;for(let x=35;x<1065;x+=38){ctx.beginPath();ctx.moveTo(x,35);ctx.lineTo(x,765);ctx.stroke()}for(let y=35;y<765;y+=38){ctx.beginPath();ctx.moveTo(35,y);ctx.lineTo(1065,y);ctx.stroke()}
+// grime patches
+for(let i=0;i<18;i++){ctx.fillStyle=`rgba(20,22,19,${.08+(i%3)*.04})`;ctx.beginPath();ctx.ellipse((i*137)%1000+50,(i*83)%700+55,30+(i%5)*12,12+(i%4)*8,i,0,7);ctx.fill()}
+ctx.fillStyle='#20231f';walls.forEach(w=>{ctx.fillRect(w.x,w.y,w.w,w.h);ctx.strokeStyle='#666b61';ctx.strokeRect(w.x+.5,w.y+.5,w.w-1,w.h-1)});
+// items
+items.forEach(it=>{if(it.taken)return;let g=ctx.createRadialGradient(it.x,it.y,2,it.x,it.y,28);g.addColorStop(0,'#dadccf');g.addColorStop(1,'#dadccf00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(it.x,it.y,28,0,7);ctx.fill();ctx.save();ctx.translate(it.x,it.y);ctx.rotate(Math.PI/4+Math.sin(monster.phase)*.08);ctx.fillStyle='#9b3228';ctx.fillRect(-10,-10,20,20);ctx.strokeStyle='#d0cbbd';ctx.strokeRect(-6,-6,12,12);ctx.restore()});
+// door
+ctx.fillStyle='#161816';ctx.fillRect(1000,540,65,90);ctx.fillStyle=found>=3?'#8a4036':'#393c36';ctx.fillRect(1015,555,35,60);ctx.strokeStyle='#777b70';ctx.strokeRect(1015,555,35,60);
+// monster
+if(monster.active&&found>0){ctx.save();ctx.translate(monster.x,monster.y);ctx.rotate(Math.sin(monster.phase*.5)*.08);ctx.fillStyle='#151715';ctx.beginPath();ctx.ellipse(0,5,13,23,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(0,-18,11,0,7);ctx.fill();ctx.fillStyle='#b4b7aa';ctx.fillRect(-5,-20,3,2);ctx.fillRect(3,-20,3,2);ctx.restore()}
+// player
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.ang);ctx.fillStyle='#080909';ctx.beginPath();ctx.arc(0,0,11,0,7);ctx.fill();ctx.fillStyle='#c2c6ba';ctx.fillRect(2,-2,11,4);ctx.restore();
+// fog and particles
+ctx.fillStyle='#b0b4a9';ctx.globalAlpha=.11;particles.forEach(p=>{p.x+=p.v; if(p.x>1150)p.x=-50;ctx.beginPath();ctx.ellipse(p.x,p.y,p.s,p.s*.28,0,0,7);ctx.fill()});ctx.globalAlpha=1;
+// fog vignette
+let vg=ctx.createRadialGradient(W*.5,H*.5,150,W*.5,H*.5,Math.max(W,H)*.68);vg.addColorStop(.55,'#10120e00');vg.addColorStop(1,'#090a09cc');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+if(dead||won){ctx.fillStyle=won?'rgba(190,194,180,.82)':'rgba(20,8,7,.88)';ctx.fillRect(0,0,W,H);ctx.fillStyle=won?'#242720':'#cfcfc4';ctx.textAlign='center';ctx.font='22px Georgia';ctx.fillText(won?'钟楼重新敲响':'雾港保留了你',W/2,H/2)}
+ctx.restore();}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>
